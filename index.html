@@ -125,6 +125,7 @@ dialog label{display:grid;gap:4px;font-size:13px;color:var(--muted)}
       <button id="restore" type="button">Restaurer</button>
       <button id="changePw" type="button">Mot de passe</button>
       <button id="lock" type="button">Verrouiller</button>
+      <button id="newCode" type="button">Nouveau code de secours</button>
       <button id="install" class="primary" type="button" hidden>Installer l'application</button>
       <button id="signOut" type="button">Se déconnecter</button>
       <button id="deleteAccount" class="danger" type="button">Supprimer mon compte</button>
@@ -629,12 +630,30 @@ $("changePw").onclick = () => run(async () => {
   if (!a) return;
   if (a.next.length < 8 || a.next !== a.again) return toast("Nouveau mot de passe trop court ou différent de la confirmation.");
   let raw;
+  vault = openVault((await cloud.coffre()).vault);
   try { raw = await unwrap(vault.password, a.old); } catch { return toast("Mot de passe actuel incorrect."); }
   const next = { ...vault, password: await wrap(raw, a.next) };
   raw.fill(0);
   await cloud.updateCoffre({ vault: packVault(next) });
   vault = next;
   toast("Mot de passe changé.");
+});
+
+$("newCode").onclick = () => run(async () => {
+  const a = await ask("Nouveau code de secours",
+    `<p>L'ancien code ne fonctionnera plus.</p><label>Mot de passe du coffre<input type="password" name="pw" required></label>`, "Continuer");
+  if (!a) return;
+  vault = openVault((await cloud.coffre()).vault);
+  let raw;
+  try { raw = await unwrap(vault.password, a.pw); } catch { return toast("Mot de passe du coffre incorrect."); }
+  const code = recoveryCode();
+  const next = { ...vault, recovery: await wrap(raw, code) };
+  raw.fill(0);
+  // Le nouveau code n'est enregistré qu'après confirmation : annuler garde l'ancien.
+  if (!await ask("Note ce code", `<p>Écris-le sur papier <b>avant</b> de continuer. Il ne sera plus affiché.</p><div class="code">${code}</div>`, "Je l'ai noté")) return toast("Annulé : l'ancien code reste valable.");
+  await cloud.updateCoffre({ vault: packVault(next) });
+  vault = next;
+  toast("Nouveau code de secours activé.");
 });
 
 /* ---------- Sauvegarde chiffrée ---------- */
