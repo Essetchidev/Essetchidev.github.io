@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self' https://*.supabase.co; manifest-src 'self'; style-src 'unsafe-inline'; img-src 'self' blob: data:; font-src blob: data:; base-uri 'none'; form-action 'none'">
+<title>Mon Coffre — documents chiffrés</title>
+<meta name="theme-color" content="#5b4ae0">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#f5f6fb;--card:#fff;--ink:#1a2233;--muted:#647087;--line:#e4e8f0;--accent:#5b4ae0;--soft:#eeecff;--danger:#c23b3b;--warn:#a85f00;--ok:#14804f}
+@media(prefers-color-scheme:dark){:root{--bg:#10121a;--card:#191c27;--ink:#e9ecf5;--muted:#99a3b8;--line:#2b3040;--accent:#8b7cff;--soft:#27244a;--danger:#ff8080;--warn:#f0ae4e;--ok:#4fd39a}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,input,select{font:inherit;color:inherit}
+button,.btn{border:1px solid var(--line);background:var(--card);border-radius:9px;padding:8px 12px;cursor:pointer;text-decoration:none;color:inherit;display:inline-block}
+button:hover,.btn:hover{border-color:var(--accent)}
+.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.danger{color:var(--danger)}
+input,select{background:var(--card);border:1px solid var(--line);border-radius:9px;padding:10px;width:100%}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.auth{min-height:100vh;display:grid;place-items:center;padding:20px;background:linear-gradient(135deg,#1d1a48,#5b4ae0)}
+.auth form{width:min(420px,100%);background:var(--card);border-radius:18px;padding:28px;display:grid;gap:12px}
+.auth h1{margin:0;font-size:23px}.auth p{margin:0;color:var(--muted)}
+.error{color:var(--danger);min-height:1.4em;font-size:13px}
+.link{border:0;background:none;color:var(--accent);padding:0;text-decoration:underline}
+.app{display:grid;grid-template-columns:240px 1fr;min-height:100vh}
+aside{background:var(--card);border-right:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column;gap:5px}
+.brand{font-weight:800;font-size:18px;margin:0 8px 16px}
+.nav{display:flex;justify-content:space-between;gap:8px;border:0;background:none;text-align:left;width:100%;overflow-wrap:anywhere}
+.nav.active{background:var(--soft);color:var(--accent);font-weight:700}
+.nav span:last-child{color:var(--muted)}
+.label{font-size:11px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin:16px 8px 4px}
+.bottom{margin-top:auto;display:grid;gap:7px;padding-top:20px}
+.meter{font-size:12px;color:var(--muted);margin:0 4px}
+main{padding:26px;min-width:0}
+.head{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:16px}
+h2{margin:0;font-size:22px;overflow-wrap:anywhere}
+.tools{display:grid;grid-template-columns:1fr 180px;gap:10px;margin-bottom:16px}
+.alert{border:1px solid var(--warn);color:var(--warn);border-radius:10px;padding:10px 14px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:13px}
+article{background:var(--card);border:1px solid var(--line);border-radius:13px;padding:14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.type{font-size:11px;font-weight:800;background:var(--soft);color:var(--accent);padding:5px 8px;border-radius:6px}
+.star{border:0;background:none;font-size:20px;padding:0 4px;color:var(--warn)}
+.name{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta{font-size:12px;color:var(--muted)}
+.due{font-size:12px;color:var(--ok)}.due.soon{color:var(--warn)}.due.late{color:var(--danger)}
+.actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:8px;border-top:1px solid var(--line)}
+.actions button{padding:5px 9px;font-size:12px}
+.empty{grid-column:1/-1;border:2px dashed var(--line);border-radius:14px;padding:42px 18px;text-align:center;color:var(--muted)}
+body.dragging main{outline:3px dashed var(--accent);outline-offset:-10px}
+dialog{border:1px solid var(--line);border-radius:15px;background:var(--card);color:var(--ink);padding:22px;width:min(440px,calc(100% - 24px))}
+dialog::backdrop{background:#0009}
+dialog form{display:grid;gap:11px}dialog h3{margin:0}
+dialog label{display:grid;gap:4px;font-size:13px;color:var(--muted)}
+.code{font:700 17px ui-monospace,monospace;text-align:center;background:var(--soft);padding:13px;border-radius:9px;user-select:all;overflow-wrap:anywhere}
+#viewer{width:min(1100px,96vw);height:92vh;max-width:none;max-height:none;padding:0;grid-template-rows:auto 1fr}
+#viewer[open]{display:grid}
+#viewer .row{padding:10px 14px;flex-wrap:wrap}
+#viewerBody{min-height:0;overflow:auto;display:grid}
+#viewerBody img{max-width:100%;max-height:100%;margin:auto}
+.pages{display:grid;gap:10px;align-content:start;padding:8px}
+.pages canvas{width:100%;background:#fff;box-shadow:0 1px 6px #0005}
+#toast{border:0;border-radius:9px;background:#222a3d;color:#fff;padding:11px 16px;position:fixed;inset:auto auto 20px 50%;transform:translateX(-50%);margin:0}
+@media(max-width:720px){
+  .app{display:flex;flex-direction:column}
+  aside{display:contents}
+  .brand{order:0;margin:0;padding:16px 14px 8px}
+  #nav{order:1;display:flex;gap:6px;overflow-x:auto;padding:4px 14px;align-items:center}
+  #nav .nav{width:auto;flex:none;white-space:nowrap;border:1px solid var(--line);background:var(--card)}
+  #nav .nav.active{background:var(--soft)}
+  #nav .label{display:none}
+  #newFolder{order:2;margin:4px 14px;align-self:flex-start}
+  main{order:3;flex:1;padding:14px}
+  .bottom{order:4;margin:0;grid-template-columns:1fr 1fr;padding:14px}
+  .meter{grid-column:1/-1}
+  .tools{grid-template-columns:1fr}
+}
+.show-pw{display:flex!important;align-items:center;gap:8px;font-size:13px;cursor:pointer}.show-pw input{width:18px!important;height:18px;margin:0;padding:0}
+</style>
+</head>
+<body>
+
+<div class="auth" id="account" hidden>
+  <form id="accountForm">
+    <h1>☁️ Mon Coffre</h1>
+    <p id="accountText"></p>
+    <input id="email" type="email" autocomplete="email" aria-label="Adresse e-mail" placeholder="Adresse e-mail">
+    <input id="accountPw" type="password" autocomplete="current-password" aria-label="Mot de passe du compte" placeholder="Mot de passe du compte">
+    <label class="show-pw"><input type="checkbox"> Afficher le mot de passe</label>
+    <button class="primary" id="signIn" type="submit">Se connecter</button>
+    <button id="signUp" type="button">Créer un compte</button>
+    <button class="link" id="forgotAccount" type="button">Mot de passe du compte oublié ?</button>
+    <div class="error" id="accountError" role="alert"></div>
+  </form>
+</div>
+
+<div class="auth" id="auth" hidden>
+  <form id="authForm">
+    <h1 id="authTitle">🔒 Mon Coffre</h1>
+    <p id="authText"></p>
+    <input id="pw" type="password" autocomplete="current-password" aria-label="Mot de passe" placeholder="Mot de passe">
+    <input id="pw2" type="password" autocomplete="new-password" aria-label="Confirmation" placeholder="Confirmer le mot de passe">
+    <label class="show-pw"><input type="checkbox"> Afficher le mot de passe</label>
+    <button class="primary" id="authBtn" type="submit"></button>
+    <button class="link" id="forgot" type="button">Mot de passe oublié ?</button>
+    <button class="link" id="signOutAuth" type="button">Changer de compte</button>
+    <div class="error" id="authError" role="alert"></div>
+  </form>
+</div>
+
+<div class="app" id="app" hidden>
+  <aside>
+    <p class="brand">🔒 Mon Coffre</p>
+    <div id="nav"></div>
+    <button id="newFolder" type="button">＋ Nouveau dossier</button>
+    <div class="bottom">
+      <p class="meter" id="meter"></p>
+      <p class="meter" id="who"></p>
+      <button id="backup" type="button">Sauvegarder</button>
+      <button id="restore" type="button">Restaurer</button>
+      <button id="changePw" type="button">Mot de passe</button>
+      <button id="lock" type="button">Verrouiller</button>
+      <button id="newCode" type="button">Nouveau code de secours</button>
+      <button id="install" class="primary" type="button" hidden>Installer l'application</button>
+      <button id="signOut" type="button">Se déconnecter</button>
+      <button id="deleteAccount" class="danger" type="button">Supprimer mon compte</button>
+      <a class="link" href="confidentialite.html">Confidentialité</a>
+      <select id="autoLock" aria-label="Verrouillage automatique">
+        <option value="5">Auto : 5 min</option>
+        <option value="15" selected>Auto : 15 min</option>
+        <option value="30">Auto : 30 min</option>
+      </select>
+    </div>
+  </aside>
+  <main>
+    <div class="head">
+      <h2 id="title"></h2>
+      <div>
+        <span id="folderTools"><button id="renameFolder" type="button">Renommer</button> <button id="deleteFolder" class="danger" type="button">Supprimer le dossier</button></span>
+        <button id="emptyTrash" class="danger" type="button">Vider la corbeille</button>
+        <button id="add" class="primary" type="button">＋ Ajouter</button>
+      </div>
+    </div>
+    <div class="alert" id="alert" hidden></div>
+    <div class="tools">
+      <input id="search" type="search" placeholder="Rechercher (nom ou dossier)…" aria-label="Rechercher">
+      <select id="sort" aria-label="Trier">
+        <option value="recent">Plus récents</option>
+        <option value="name">Nom (A à Z)</option>
+        <option value="due">Échéance</option>
+        <option value="size">Taille</option>
+      </select>
+    </div>
+    <section class="grid" id="grid"></section>
+  </main>
+</div>
+
+<input type="file" id="fileInput" accept=".pdf,.jpg,.jpeg,.png" multiple hidden>
+<input type="file" id="backupInput" accept=".coffre,.json" hidden>
+
+<dialog id="modal"><form id="modalForm" method="dialog"></form></dialog>
+<dialog id="viewer">
+  <div class="row">
+    <strong class="name" id="viewerName"></strong>
+    <span>
+      <a class="btn" id="viewerDl">Télécharger</a>
+      <button id="viewerClose" type="button">Fermer</button>
+    </span>
+  </div>
+  <div id="viewerBody"></div>
+</dialog>
+<div id="toast" popover="manual" role="status"></div>
+
+<script src="config.js"></script>
+<script src="cloud.js"></script>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const enc = new TextEncoder(), dec = new TextDecoder();
+const ITERATIONS = 600000;
+const MAX_FILE = 49 * 1024 * 1024;
+const DEFAULT_FOLDERS = ["Cours", "Devoirs", "Administratif", "Personnel", "Autres"];
+
+let vault, key = null, docs = [], folders = [], view = "all", viewerUrl = null;
+let session = 0, lastActivity = Date.now(), recovering = false;
+
+/* ---------- Chiffrement (AES-GCM 256 + PBKDF2) ---------- */
+const random = n => crypto.getRandomValues(new Uint8Array(n));
+async function seal(k, data, label) {
+  const iv = random(12);
+  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv, additionalData: enc.encode(label) }, k, data);
+  return { iv, ct: new Uint8Array(ct) };
+}
+const unseal = (k, box, label) =>
+  crypto.subtle.decrypt({ name: "AES-GCM", iv: box.iv, additionalData: enc.encode(label) }, k, box.ct);
+const sealJson = (k, value, label) => seal(k, enc.encode(JSON.stringify(value)), label);
+const unsealJson = async (k, box, label) => JSON.parse(dec.decode(await unseal(k, box, label)));
+const importMaster = raw => crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
+
+async function deriveKey(secret, salt) {
+  const base = await crypto.subtle.importKey("raw", enc.encode(secret), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: ITERATIONS, hash: "SHA-256" },
+    base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+// La clé maîtresse chiffre les documents ; elle est elle-même chiffrée par le mot de passe.
+async function wrap(raw, secret) {
+  const salt = random(16);
+  return { salt, ...await seal(await deriveKey(secret, salt), raw, "master") };
+}
+const unwrap = async (slot, secret) => new Uint8Array(await unseal(await deriveKey(secret, slot.salt), slot, "master"));
+function recoveryCode() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  return [...random(20)].map((b, i) => (i && i % 5 === 0 ? "-" : "") + chars[b % 32]).join("");
+}
+const cleanCode = text => text.toUpperCase().replace(/[^A-Z0-9]/g, "").replace(/(.{5})(?=.)/g, "$1-");
+
+/* ---------- Outils ---------- */
+const esc = v => String(v).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const plain = t => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+const size = n => n < 1024 ? n + " o" : n < 1048576 ? (n / 1024).toFixed(1) + " Ko" : (n / 1048576).toFixed(1) + " Mo";
+const cleanFolder = v => typeof v === "string" && v.trim() ? v.trim().slice(0, 50) : "Autres";
+const cleanDate = v => /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : "";
+let toastTimer;
+function toast(message) {
+  const el = $("toast");
+  el.textContent = message;
+  if (el.matches(":popover-open")) el.hidePopover();
+  el.showPopover();
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.hidePopover(), 3500);
+}
+// Le type est déterminé par le contenu du fichier, pas par son nom.
+function sniff(bytes) {
+  const starts = (...sig) => sig.every((b, i) => bytes[i] === b);
+  if (starts(0x25, 0x50, 0x44, 0x46)) return "application/pdf";
+  if (starts(0x89, 0x50, 0x4E, 0x47)) return "image/png";
+  if (starts(0xFF, 0xD8, 0xFF)) return "image/jpeg";
+  return null;
+}
+function download(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+// Boîte de dialogue (remplace prompt/confirm). Renvoie les valeurs, ou null si annulé.
+function ask(title, html, okText = "Valider") {
+  return new Promise(resolve => {
+    const modal = $("modal"), form = $("modalForm");
+    if (modal.open) return resolve(null);
+    const reveal = html.includes('type="password"') ? '<label class="show-pw"><input type="checkbox"> Afficher le mot de passe</label>' : "";
+    form.innerHTML = `<h3>${esc(title)}</h3>${html}${reveal}<div class="row"><button value="cancel" formnovalidate>Annuler</button><button value="ok" class="primary">${esc(okText)}</button></div>`;
+    // La touche Entrée doit valider, pas annuler.
+    form.onkeydown = e => { if (e.key === "Enter" && e.target.tagName === "INPUT") { e.preventDefault(); form.requestSubmit(form.querySelector("[value=ok]")); } };
+    modal.returnValue = "";
+    modal.onclose = () => resolve(modal.returnValue === "ok" ? Object.fromEntries(new FormData(form)) : null);
+    modal.showModal();
+  });
+}
+
+// Case « Afficher le mot de passe »
+document.addEventListener("change", e => {
+  if (!e.target.closest(".show-pw")) return;
+  e.target.form.querySelectorAll("input[type=password], input[data-pw]").forEach(input => {
+    input.dataset.pw = "1";
+    input.type = e.target.checked ? "text" : "password";
+  });
+});
+
+/* ---------- Connexion ---------- */
+function showAuth() {
+  $("app").hidden = $("account").hidden = true;
+  $("auth").hidden = false;
+  const setup = !vault;
+  $("authText").textContent = setup
+    ? "Crée un mot de passe (8 caractères minimum). Tes documents seront chiffrés avec."
+    : recovering ? "Saisis ton code de secours, puis un nouveau mot de passe." : "Coffre verrouillé. Saisis ton mot de passe.";
+  $("pw").value = $("pw2").value = $("authError").textContent = "";
+  $("authForm").querySelector(".show-pw input").checked = false;
+  $("pw2").type = "password";
+  $("pw").type = recovering ? "text" : "password";
+  $("pw").placeholder = recovering ? "Code de secours" : "Mot de passe";
+  $("pw2").placeholder = recovering ? "Nouveau mot de passe (8 caractères min.)" : "Confirmer le mot de passe";
+  $("pw2").hidden = !setup && !recovering;
+  $("authBtn").textContent = setup ? "Créer mon coffre" : recovering ? "Réinitialiser" : "Déverrouiller";
+  $("forgot").hidden = setup;
+  $("forgot").textContent = recovering ? "Retour" : "Mot de passe oublié ?";
+  $("pw").focus();
+}
+$("forgot").onclick = () => { recovering = !recovering; showAuth(); };
+
+$("authForm").onsubmit = async e => {
+  e.preventDefault();
+  const pw = $("pw").value, pw2 = $("pw2").value, fail = m => { $("authError").textContent = m; };
+  if (!vault && (pw.length < 8 || pw !== pw2)) return fail(pw.length < 8 ? "8 caractères minimum." : "Les deux mots de passe ne correspondent pas.");
+  if (recovering && pw2.length < 8) return fail("Nouveau mot de passe : 8 caractères minimum.");
+  $("authBtn").disabled = true;
+  try {
+    let raw, code = null;
+    // Relit le coffre : le mot de passe a pu changer sur un autre appareil.
+    const remote = await cloud.coffre();
+    if (!vault && remote) { vault = openVault(remote.vault); showAuth(); return fail("Un coffre existe déjà : saisis son mot de passe."); }
+    if (remote) vault = openVault(remote.vault);
+    if (!vault) {
+      raw = random(32);
+      code = recoveryCode();
+      vault = { password: await wrap(raw, pw), recovery: await wrap(raw, code) };
+      const created = vault;
+      try { await cloud.createCoffre(packVault(created)); }
+      catch (error) { vault = null; throw error; }
+    } else if (recovering) {
+      raw = await unwrap(vault.recovery, cleanCode(pw));
+      const next = { ...vault, password: await wrap(raw, pw2) };
+      await cloud.updateCoffre({ vault: packVault(next) });
+      vault = next;
+    } else {
+      raw = await unwrap(vault.password, pw);
+    }
+    key = await importMaster(raw);
+    raw.fill(0);
+    recovering = false;
+    await load();
+    if (code) await ask("Ton code de secours", `<p>Note-le sur papier : c'est le <b>seul</b> moyen de récupérer tes documents si tu oublies ton mot de passe. Il ne sera plus affiché.</p><div class="code">${code}</div>`, "Je l'ai noté");
+  } catch (error) {
+    if (error.name !== "OperationError") console.error(error);
+    fail(error.name === "OperationError" ? (recovering ? "Code de secours incorrect." : "Mot de passe incorrect.") : "Erreur : " + error.message);
+  } finally {
+    $("authBtn").disabled = false;
+  }
+};
+
+async function load() {
+  const current = session;
+  const [rows, coffre] = await Promise.all([cloud.docs(), cloud.coffre()]);
+  const list = [];
+  let unreadable = 0;
+  for (const r of rows) {
+    try { list.push({ id: r.id, ...await unsealJson(key, openBox(r.box), "doc:" + r.id) }); }
+    catch (error) { console.error(error); unreadable++; }
+  }
+  const saved = coffre?.folders ? await unsealJson(key, openBox(coffre.folders), "folders") : [...DEFAULT_FOLDERS];
+  if (current !== session) return;
+  docs = list; folders = saved;
+  view = "all";
+  lastActivity = Date.now();
+  $("auth").hidden = true;
+  $("app").hidden = false;
+  $("who").textContent = "Connecté : " + (cloud.email || "");
+  $("pw").value = $("pw2").value = "";
+  render();
+  if (unreadable) toast(unreadable + " document(s) illisible(s).");
+}
+
+function lock() {
+  if (!key) return;
+  session++;
+  key = null; docs = []; folders = [];
+  closeViewer();
+  if ($("modal").open) $("modal").close();
+  $("grid").innerHTML = $("nav").innerHTML = $("modalForm").innerHTML = "";
+  $("title").textContent = $("search").value = "";
+  showAuth();
+}
+
+/* ---------- Enregistrement en ligne ---------- */
+const bytesOf = box => { const out = new Uint8Array(12 + box.ct.length); out.set(box.iv); out.set(box.ct, 12); return out; };
+const packVault = v => ({ password: packBox(v.password), recovery: packBox(v.recovery) });
+const openVault = v => ({ password: openBox(v.password), recovery: openBox(v.recovery) });
+async function saveMeta(doc) {
+  const { id, ...meta } = doc;
+  await cloud.putDoc(id, packBox(await sealJson(key, meta, "doc:" + id)));
+}
+async function saveNew(doc, bytes) {
+  const { id, ...meta } = doc;
+  const [box, file] = await Promise.all([sealJson(key, meta, "doc:" + id), seal(key, bytes, "file:" + id)]);
+  await cloud.putFile(id, bytesOf(file));      // le fichier d'abord, puis sa fiche
+  await cloud.putDoc(id, packBox(box));
+}
+async function saveFolders() {
+  await cloud.updateCoffre({ folders: packBox(await sealJson(key, folders, "folders")) });
+}
+async function destroy(ids) {
+  await cloud.remove(ids);
+  docs = docs.filter(d => !ids.includes(d.id));
+}
+async function fileBox(id) {
+  const data = await cloud.getFile(id);
+  return { iv: data.slice(0, 12), ct: data.slice(12) };
+}
+const readFile = async doc => new Uint8Array(await unseal(key, await fileBox(doc.id), "file:" + doc.id));
+
+/* ---------- Affichage ---------- */
+function daysLeft(date) {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  return Math.round((new Date(date + "T00:00:00") - today) / 86400000);
+}
+function dueLabel(date) {
+  if (!date) return "";
+  const n = daysLeft(date);
+  const text = n < 0 ? `En retard de ${-n} j` : n === 0 ? "Pour aujourd'hui" : n === 1 ? "Pour demain" : `À rendre dans ${n} j`;
+  return `<span class="due ${n < 0 ? "late" : n <= 3 ? "soon" : ""}">⏰ ${text}</span>`;
+}
+function render() {
+  if (!key) return;
+  const live = docs.filter(d => !d.deleted), trash = docs.filter(d => d.deleted);
+  const item = (id, label, count) => `<button type="button" class="nav ${view === id ? "active" : ""}" data-view="${esc(id)}"><span>${esc(label)}</span><span>${count}</span></button>`;
+  $("nav").innerHTML = item("all", "Tous les documents", live.length)
+    + item("fav", "★ Favoris", live.filter(d => d.fav).length)
+    + item("due", "⏰ Échéances", live.filter(d => d.due).length)
+    + `<div class="label">Dossiers</div>`
+    + folders.map(f => item("f:" + f, f, live.filter(d => d.folder === f).length)).join("")
+    + item("trash", "🗑 Corbeille", trash.length);
+
+  const isFolder = view.startsWith("f:"), folder = view.slice(2);
+  $("title").textContent = isFolder ? folder : { all: "Tous les documents", fav: "Favoris", due: "Échéances", trash: "Corbeille" }[view];
+  $("folderTools").hidden = !isFolder || folder === "Autres";
+  $("emptyTrash").hidden = view !== "trash" || !trash.length;
+  $("add").hidden = view === "trash";
+
+  const urgent = live.filter(d => d.due && daysLeft(d.due) <= 3).length;
+  $("alert").hidden = !urgent || view === "trash";
+  $("alert").textContent = `⏰ ${urgent} document(s) avec une échéance dans 3 jours ou déjà dépassée.`;
+  $("meter").textContent = `${docs.length} fichier(s) · ${size(docs.reduce((n, d) => n + d.size, 0))} · chiffrés en ligne`;
+
+  const q = plain($("search").value.trim()), sort = $("sort").value;
+  const list = (view === "trash" ? trash : live).filter(d =>
+    (view !== "fav" || d.fav) && (view !== "due" || d.due) && (!isFolder || d.folder === folder) &&
+    plain(d.name + " " + d.folder).includes(q));
+  list.sort((a, b) =>
+    sort === "name" ? a.name.localeCompare(b.name, "fr") :
+    sort === "size" ? b.size - a.size :
+    sort === "due" || view === "due" ? (a.due || "9999").localeCompare(b.due || "9999") :
+    b.added - a.added);
+
+  const btn = (act, label, cls = "") => `<button type="button" class="${cls}" data-act="${act}">${label}</button>`;
+  $("grid").innerHTML = list.map(d => `<article data-id="${esc(d.id)}">
+      <div class="row"><span class="type">${d.type === "application/pdf" ? "PDF" : "IMAGE"}</span>
+      ${d.deleted ? "" : `<button type="button" class="star" data-act="fav" aria-pressed="${!!d.fav}" aria-label="Favori">${d.fav ? "★" : "☆"}</button>`}</div>
+      <div class="name" title="${esc(d.name)}">${esc(d.name)}</div>
+      <div class="meta">${esc(d.folder)} · ${size(d.size)} · ${new Date(d.added).toLocaleDateString("fr-FR")}</div>
+      ${d.deleted ? "" : dueLabel(d.due)}
+      <div class="actions">${d.deleted
+        ? btn("restore", "Restaurer") + btn("destroy", "Supprimer définitivement", "danger")
+        : btn("open", "Ouvrir") + btn("edit", "Modifier") + btn("trash", "Corbeille", "danger")}</div>
+    </article>`).join("")
+    || `<div class="empty">${q ? "Aucun résultat." : view === "trash" ? "La corbeille est vide." : "Glisse ici tes PDF ou photos, ou clique sur « Ajouter »."}</div>`;
+}
+
+/* ---------- Actions ---------- */
+const options = selected => folders.map(f => `<option ${f === selected ? "selected" : ""}>${esc(f)}</option>`).join("");
+
+async function addFiles(list) {
+  if (!key || !list.length) return;
+  const current = view.startsWith("f:") ? view.slice(2) : "Cours";
+  const answer = await ask(`Ajouter ${list.length} fichier(s)`,
+    `<label>Dossier<select name="folder">${options(current)}</select></label><label>Échéance (facultatif)<input type="date" name="due"></label>`, "Ajouter");
+  if (!answer) return;
+  let added = 0, refused = 0;
+  for (const file of list) {
+    if (file.size > MAX_FILE) { refused++; continue; }
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer()), type = sniff(bytes);
+      if (!type) { refused++; continue; }
+      const doc = { id: crypto.randomUUID(), name: file.name, type, size: file.size, folder: answer.folder, due: cleanDate(answer.due), fav: false, added: Date.now(), deleted: false };
+      await saveNew(doc, bytes);
+      docs.push(doc); added++;
+    } catch (error) {
+      console.error(error);
+      toast("Envoi impossible : " + error.message);
+      return render();
+    }
+  }
+  render();
+  toast(`${added} fichier(s) ajouté(s)` + (refused ? `, ${refused} refusé(s) (PDF/JPG/PNG de 49 Mo max)` : "") + ".");
+}
+
+let pdfTask = null, pageWatcher = null;
+async function openDoc(doc) {
+  const current = session;
+  const bytes = await readFile(doc);
+  if (current !== session) return;            // verrouillé pendant le déchiffrement
+  closeViewer();
+  const blob = new Blob([bytes], { type: doc.type });
+  viewerUrl = URL.createObjectURL(blob);
+  $("viewerName").textContent = doc.name;
+  $("viewerDl").href = viewerUrl;
+  $("viewerDl").download = doc.name;
+  $("viewer").showModal();
+  if (doc.type !== "application/pdf") {
+    const img = document.createElement("img");
+    img.src = viewerUrl; img.alt = doc.name;
+    $("viewerBody").replaceChildren(img);
+    return;
+  }
+  $("viewerBody").textContent = "Ouverture…";
+  try { await showPdf(bytes); }
+  catch (error) {
+    console.error(error);
+    if ($("viewer").open) $("viewerBody").textContent = "Aperçu impossible (PDF protégé ou abîmé). Utilise « Télécharger ».";
+  }
+}
+// Lecteur intégré : chaque page est dessinée seulement quand elle approche de l'écran.
+async function showPdf(bytes) {
+  const lib = await import("./pdf.min.mjs");
+  lib.GlobalWorkerOptions.workerSrc = "./pdf.worker.min.mjs";
+  if (!$("viewer").open) return;
+  const task = pdfTask = lib.getDocument({ data: bytes, wasmUrl: "./" });
+  const pdf = await task.promise;
+  if (task !== pdfTask) return;
+  const box = document.createElement("div");
+  box.className = "pages";
+  pageWatcher = new IntersectionObserver(entries => entries.forEach(async ({ isIntersecting, target }) => {
+    if (!isIntersecting) return;
+    pageWatcher.unobserve(target);
+    try {
+      const page = await pdf.getPage(Number(target.dataset.page));
+      const base = page.getViewport({ scale: 1 });
+      const viewport = page.getViewport({ scale: Math.min(2000, box.clientWidth * devicePixelRatio) / base.width });
+      target.width = viewport.width; target.height = viewport.height;
+      target.style.aspectRatio = "";
+      await page.render({ canvas: target, viewport }).promise;
+    } catch (error) { if (task === pdfTask) console.error(error); }
+  }), { root: $("viewerBody"), rootMargin: "600px" });
+  for (let n = 1; n <= pdf.numPages; n++) {
+    const canvas = document.createElement("canvas");
+    canvas.dataset.page = n; canvas.width = canvas.height = 1;
+    canvas.style.aspectRatio = "1 / 1.414";
+    box.append(canvas);
+  }
+  $("viewerBody").replaceChildren(box);
+  box.querySelectorAll("canvas").forEach(c => pageWatcher.observe(c));
+}
+function closeViewer() {
+  if ($("viewer").open) $("viewer").close();
+  pageWatcher?.disconnect();
+  pdfTask?.destroy();
+  pdfTask = pageWatcher = null;
+  $("viewerBody").replaceChildren();
+  $("viewerName").textContent = "";
+  $("viewerDl").removeAttribute("href");
+  if (viewerUrl) URL.revokeObjectURL(viewerUrl);
+  viewerUrl = null;
+}
+$("viewerClose").onclick = closeViewer;
+$("viewer").addEventListener("cancel", e => { e.preventDefault(); closeViewer(); });
+$("viewer").addEventListener("scroll", () => { lastActivity = Date.now(); }, true);
+
+const actions = {
+  open: openDoc,
+  async fav(doc) { doc.fav = !doc.fav; await saveMeta(doc); },
+  async trash(doc) { doc.deleted = true; await saveMeta(doc); toast("Déplacé dans la corbeille."); },
+  async restore(doc) {
+    doc.deleted = false;
+    if (!folders.includes(doc.folder)) { folders.push(doc.folder); await saveFolders(); }
+    await saveMeta(doc);
+  },
+  async destroy(doc) {
+    if (await ask("Supprimer définitivement ?", `<p>« ${esc(doc.name)} » sera effacé pour toujours.</p>`, "Supprimer")) await destroy([doc.id]);
+  },
+  async edit(doc) {
+    const a = await ask("Modifier le document",
+      `<label>Nom<input name="name" required maxlength="200" value="${esc(doc.name)}"></label>
+       <label>Dossier<select name="folder">${options(doc.folder)}</select></label>
+       <label>Échéance<input type="date" name="due" value="${esc(doc.due || "")}"></label>`, "Enregistrer");
+    if (!a || !a.name.trim()) return;
+    Object.assign(doc, { name: a.name.trim(), folder: a.folder, due: cleanDate(a.due) });
+    await saveMeta(doc);
+  }
+};
+// Toute action passe par ici : les erreurs sont signalées au lieu d'être silencieuses.
+async function run(task) {
+  try { await task(); }
+  catch (error) { console.error(error); if (key) toast("L'opération a échoué : " + error.message); }
+  render();
+}
+$("grid").onclick = e => {
+  const button = e.target.closest("[data-act]");
+  if (!button) return;
+  const doc = docs.find(d => d.id === button.closest("article").dataset.id);
+  if (doc) run(() => actions[button.dataset.act](doc));
+};
+$("nav").onclick = e => {
+  const button = e.target.closest("[data-view]");
+  if (button) { view = button.dataset.view; render(); }
+};
+
+async function askFolderName(title, value = "") {
+  const a = await ask(title, `<label>Nom du dossier<input name="name" required maxlength="50" value="${esc(value)}"></label>`);
+  const name = a?.name.trim();
+  if (!name || name === value) return null;
+  if (folders.some(f => plain(f) === plain(name) && f !== value)) { toast("Ce dossier existe déjà."); return null; }
+  return name;
+}
+$("newFolder").onclick = () => run(async () => {
+  const name = await askFolderName("Nouveau dossier");
+  if (!name) return;
+  folders.push(name); await saveFolders(); view = "f:" + name;
+});
+async function moveAll(from, to) {
+  for (const doc of docs.filter(d => d.folder === from)) { doc.folder = to; await saveMeta(doc); }
+}
+$("renameFolder").onclick = () => run(async () => {
+  const old = view.slice(2), name = await askFolderName("Renommer le dossier", old);
+  if (!name) return;
+  folders[folders.indexOf(old)] = name;
+  await saveFolders(); await moveAll(old, name); view = "f:" + name;
+});
+$("deleteFolder").onclick = () => run(async () => {
+  const old = view.slice(2);
+  if (!await ask("Supprimer le dossier ?", `<p>Les documents de « ${esc(old)} » iront dans « Autres ».</p>`, "Supprimer")) return;
+  folders = folders.filter(f => f !== old);
+  if (!folders.includes("Autres")) folders.push("Autres");
+  await saveFolders(); await moveAll(old, "Autres"); view = "all";
+});
+$("emptyTrash").onclick = () => run(async () => {
+  const ids = docs.filter(d => d.deleted).map(d => d.id);
+  if (await ask("Vider la corbeille ?", `<p>${ids.length} fichier(s) seront effacés pour toujours.</p>`, "Vider")) await destroy(ids);
+});
+
+$("changePw").onclick = () => run(async () => {
+  const a = await ask("Changer le mot de passe",
+    `<label>Mot de passe actuel<input type="password" name="old" required></label>
+     <label>Nouveau (8 caractères min.)<input type="password" name="next" required minlength="8"></label>
+     <label>Confirmation<input type="password" name="again" required minlength="8"></label>`, "Changer");
+  if (!a) return;
+  if (a.next.length < 8 || a.next !== a.again) return toast("Nouveau mot de passe trop court ou différent de la confirmation.");
+  let raw;
+  vault = openVault((await cloud.coffre()).vault);
+  try { raw = await unwrap(vault.password, a.old); } catch { return toast("Mot de passe actuel incorrect."); }
+  const next = { ...vault, password: await wrap(raw, a.next) };
+  raw.fill(0);
+  await cloud.updateCoffre({ vault: packVault(next) });
+  vault = next;
+  toast("Mot de passe changé.");
+});
+
+$("newCode").onclick = () => run(async () => {
+  const a = await ask("Nouveau code de secours",
+    `<p>L'ancien code ne fonctionnera plus.</p><label>Mot de passe du coffre<input type="password" name="pw" required></label>`, "Continuer");
+  if (!a) return;
+  vault = openVault((await cloud.coffre()).vault);
+  let raw;
+  try { raw = await unwrap(vault.password, a.pw); } catch { return toast("Mot de passe du coffre incorrect."); }
+  const code = recoveryCode();
+  const next = { ...vault, recovery: await wrap(raw, code) };
+  raw.fill(0);
+  // Le nouveau code n'est enregistré qu'après confirmation : annuler garde l'ancien.
+  if (!await ask("Note ce code", `<p>Écris-le sur papier <b>avant</b> de continuer. Il ne sera plus affiché.</p><div class="code">${code}</div>`, "Je l'ai noté")) return toast("Annulé : l'ancien code reste valable.");
+  await cloud.updateCoffre({ vault: packVault(next) });
+  vault = next;
+  toast("Nouveau code de secours activé.");
+});
+
+/* ---------- Sauvegarde chiffrée ---------- */
+function toB64(bytes) {
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode(...bytes.subarray(i, i + 32768));
+  return btoa(s);
+}
+const fromB64 = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
+const packBox = b => ({ ...(b.salt && { salt: toB64(b.salt) }), iv: toB64(b.iv), ct: toB64(b.ct) });
+const openBox = b => ({ ...(b.salt && { salt: fromB64(b.salt) }), iv: fromB64(b.iv), ct: fromB64(b.ct) });
+
+$("backup").onclick = () => run(async () => {
+  toast("Préparation de la sauvegarde…");
+  // Construit par morceaux pour ne pas créer une chaîne géante en mémoire.
+  const parts = [`{"app":"MonCoffre","version":1,"password":${JSON.stringify(packBox(vault.password))},"docs":[`];
+  const rows = await cloud.docs();
+  for (const [i, row] of rows.entries()) {
+    const file = await fileBox(row.id);
+    parts.push((i ? "," : "") + JSON.stringify({ id: row.id, box: row.box, file: packBox(file) }));
+  }
+  parts.push("]}");
+  download(new Blob(parts, { type: "application/json" }), `coffre-${new Date().toISOString().slice(0, 10)}.coffre`);
+  toast("Sauvegarde chiffrée téléchargée. Garde-en une copie sur ton Drive.");
+});
+
+$("restore").onclick = () => $("backupInput").click();
+$("backupInput").onchange = () => {
+  const file = $("backupInput").files[0];
+  $("backupInput").value = "";
+  if (file && key) run(() => restoreBackup(file));
+};
+async function restoreBackup(file) {
+  let data;
+  try { data = JSON.parse(await file.text()); } catch { return toast("Fichier illisible."); }
+  const legacy = data?.app === "Mon Espace Documents";      // ancienne version du site
+  if (!Array.isArray(data?.docs ?? data?.documents) || !(legacy || data.app === "MonCoffre")) return toast("Ce n'est pas une sauvegarde reconnue.");
+  let backupKey;
+  if (legacy) {
+    if (!await ask("Importer l'ancienne sauvegarde", `<p>${data.documents.length} document(s) seront chiffrés et ajoutés au coffre.</p>`, "Importer")) return;
+  } else {
+    const a = await ask("Restaurer la sauvegarde", `<label>Mot de passe utilisé lors de cette sauvegarde<input type="password" name="pw" required></label>`, "Restaurer");
+    if (!a) return;
+    try { backupKey = await importMaster(await unwrap(openBox(data.password), a.pw)); }
+    catch { return toast("Mot de passe de la sauvegarde incorrect."); }
+  }
+  let ok = 0, bad = 0;
+  for (const item of legacy ? data.documents : data.docs) {
+    try {
+      const id = /^[A-Za-z0-9-]{1,64}$/.test(item.id) ? item.id : crypto.randomUUID();
+      const meta = legacy ? item : await unsealJson(backupKey, openBox(item.box), "doc:" + id);
+      const bytes = legacy ? fromB64(item.data) : new Uint8Array(await unseal(backupKey, openBox(item.file), "file:" + id));
+      const type = sniff(bytes);
+      if (!type || bytes.length > MAX_FILE) { bad++; continue; }
+      const doc = {
+        id, type, size: bytes.length,
+        name: String(meta.name || "Document").slice(0, 200),
+        folder: cleanFolder(meta.folder ?? meta.category),
+        due: cleanDate(meta.due), fav: !!meta.fav, deleted: !!meta.deleted,
+        added: Number(meta.added ?? meta.addedAt) || Date.now()
+      };
+      await saveNew(doc, bytes);
+      docs = docs.filter(d => d.id !== id).concat(doc);
+      if (!folders.includes(doc.folder)) folders.push(doc.folder);
+      ok++;
+    } catch (error) { console.error(error); bad++; }
+  }
+  await saveFolders();
+  toast(`${ok} document(s) restauré(s)` + (bad ? `, ${bad} en échec` : "") + ".");
+}
+
+/* ---------- Événements généraux ---------- */
+$("add").onclick = () => $("fileInput").click();
+$("fileInput").onchange = () => {
+  const list = [...$("fileInput").files];
+  $("fileInput").value = "";
+  run(() => addFiles(list));
+};
+$("search").oninput = $("sort").onchange = render;
+$("lock").onclick = lock;
+
+// Glisser-déposer. On bloque aussi l'ouverture par défaut du fichier par le navigateur.
+addEventListener("dragover", e => { e.preventDefault(); if (key) document.body.classList.add("dragging"); });
+addEventListener("dragleave", e => { if (!e.relatedTarget) document.body.classList.remove("dragging"); });
+addEventListener("drop", e => {
+  e.preventDefault();
+  document.body.classList.remove("dragging");
+  const list = [...e.dataTransfer.files];
+  if (key && list.length) run(() => addFiles(list));
+});
+
+// Verrouillage automatique après inactivité.
+function checkIdle() { if (key && Date.now() - lastActivity > $("autoLock").value * 60000) lock(); }
+["pointerdown", "keydown", "pointermove", "wheel"].forEach(type =>
+  addEventListener(type, () => { checkIdle(); lastActivity = Date.now(); }, { passive: true }));
+setInterval(checkIdle, 15000);
+document.addEventListener("visibilitychange", checkIdle);
+$("autoLock").onchange = () => { try { localStorage.setItem("autoLock", $("autoLock").value); } catch {} };
+
+// Application installable.
+let installPrompt = null;
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); installPrompt = e; $("install").hidden = false; });
+$("install").onclick = async () => { await installPrompt?.prompt(); installPrompt = null; $("install").hidden = true; };
+
+/* ---------- Compte en ligne ---------- */
+function showAccount(message = "") {
+  $("app").hidden = $("auth").hidden = true;
+  $("account").hidden = false;
+  $("accountText").textContent = "Connecte-toi pour retrouver tes documents. Connexion internet obligatoire.";
+  $("accountError").textContent = message;
+  $("accountPw").value = "";
+}
+async function openCoffre() {
+  const remote = await cloud.coffre();
+  vault = remote ? openVault(remote.vault) : null;
+  recovering = false;
+  showAuth();
+}
+async function account(create) {
+  const email = $("email").value.trim(), pw = $("accountPw").value, fail = m => { $("accountError").textContent = m; };
+  if (!email.includes("@")) return fail("Saisis ton adresse e-mail.");
+  if (pw.length < 8) return fail("Mot de passe : 8 caractères minimum.");
+  $("signIn").disabled = $("signUp").disabled = true;
+  fail("");
+  try {
+    if (create && !await cloud.signUp(email, pw)) return fail("Ouvre l'e-mail de confirmation, puis connecte-toi ici.");
+    if (!create) await cloud.signIn(email, pw);
+    $("accountPw").value = "";
+    await openCoffre();
+  } catch (error) { fail(error.message); }
+  finally { $("signIn").disabled = $("signUp").disabled = false; }
+}
+$("accountForm").onsubmit = e => { e.preventDefault(); account(false); };
+$("signUp").onclick = () => account(true);
+$("forgotAccount").onclick = async () => {
+  const email = $("email").value.trim();
+  if (!email.includes("@")) return showAccount("Saisis d'abord ton adresse e-mail.");
+  try { await cloud.recover(email); showAccount("Si ce compte existe, un e-mail vient d'être envoyé."); }
+  catch (error) { showAccount(error.message); }
+};
+async function signOut() {
+  lock();
+  await cloud.signOut();
+  vault = null;
+  showAccount();
+}
+$("signOut").onclick = $("signOutAuth").onclick = signOut;
+$("deleteAccount").onclick = () => run(async () => {
+  const a = await ask("Supprimer mon compte ?", `<p>Ton compte et tous tes documents en ligne seront effacés pour toujours. Fais d'abord une sauvegarde.</p><label>Écris SUPPRIMER<input name="word" required></label>`, "Supprimer");
+  if (a?.word.trim() !== "SUPPRIMER") return;
+  await cloud.deleteAccount();
+  lock();
+  vault = null;
+  showAccount("Compte supprimé.");
+});
+
+(async function init() {
+  try { $("autoLock").value = localStorage.getItem("autoLock") || "15"; } catch {}
+  if (!cloud.configured) return showAccount("Application pas encore configurée : remplis config.js.");
+  const link = new URLSearchParams(location.hash.slice(1));
+  if (location.hash) history.replaceState(null, "", location.pathname);
+  try {
+    if (link.get("access_token")) {
+      await cloud.fromLink(link);
+      if (link.get("type") === "recovery") {
+        showAccount();
+        const a = await ask("Nouveau mot de passe du compte", `<label>8 caractères minimum<input type="password" name="pw" required minlength="8"></label>`, "Enregistrer");
+        if (a && a.pw.length >= 8) { await cloud.setPassword(a.pw); toast("Mot de passe du compte changé."); }
+      }
+    }
+    if (cloud.signedIn) await openCoffre();
+    else showAccount(link.get("error_description") || "");
+  } catch (error) {
+    console.error(error);
+    showAccount(error.message);
+  }
+})();
+</script>
+</body>
+</html>
